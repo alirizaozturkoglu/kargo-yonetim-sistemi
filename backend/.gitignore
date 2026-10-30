@@ -4,6 +4,16 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+data/
+logs/
+*.mv.db
+*.trace.db
+*.lock.db
+*.log
+.env
+.env.*
+application-local.properties
+
 ### STS ###
 .apt_generated
 .classpath
@@ -31,3 +41,5 @@ build/
 
 ### VS Code ###
 .vscode/
+
+/frontend/
