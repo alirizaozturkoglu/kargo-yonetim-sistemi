@@ -91,10 +91,12 @@ public class KimlikDogrulamaServisiImpl implements KimlikDogrulamaServisi {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = IsKuraliIhlaliException.class)
     public GirisCevabi sifreDegistir(Long personelId, SifreDegistirIstegi istek) {
+        Instant simdi = Instant.now(saat);
         Personel personel = personeliBul(personelId);
         if (!personel.sifreEslesiyorMu(istek.mevcutSifre(), sifreKodlayici)) {
+            personel.basarisizGirisKaydet(simdi, girisAyarlari.enFazlaBasarisizGiris(), girisAyarlari.kilitSuresi());
             throw new IsKuraliIhlaliException("Mevcut şifre hatalı.");
         }
         if (personel.sifreEslesiyorMu(istek.yeniSifre(), sifreKodlayici)) {
