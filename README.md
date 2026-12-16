@@ -53,6 +53,14 @@ IntelliJ'de bu değerler *Run Configuration → Environment variables* alanına 
 
 Şifre, anahtar ya da `.env` dosyası **repoya eklenmez**. `data/` ve `logs/` klasörleri `.gitignore`'dadır.
 
+### Docker Compose İle Başlatmak
+> [!WARNING]
+> Compose şeması tamamen geliştime için yapılmıştır, PRODDA KULLANILMAMALIDIR!!
+```
+docker compose watch
+```
+Sadece bunu çalıştırarak Docker compose yapabilirsiniz.
+
 ---
 
 ## 2. Roller

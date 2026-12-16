@@ -1,0 +1,30 @@
+services:
+  frontend:
+    build: ./react
+    ports:
+      - "5173:5173"
+    develop:
+      watch:
+        - action: sync
+          path: ./react/src
+          target: /app/src
+        - action: rebuild
+          path: ./react/package.json
+
+  backend:
+    build: ./backend
+    ports:
+      - "8080:8080"
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend/src
+        - action: rebuild
+          path: ./backend/pom.xml
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      KARGO_ILK_YONETICI_KULLANICI_ADI: "admin"
+      KARGO_ILK_YONETICI_SIFRE: "Devel0pment!"
+      KARGO_JWT_GIZLI_ANAHTAR: "J1ZQNSNBUVzVEMpOvr4Y9rVQcb9gvQJxfMYDMgPRFlA"
+    volumes:
+      - ./backend/data:/app/data:rw
