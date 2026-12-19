@@ -88,6 +88,16 @@ docker compose watch
 ```
 Sadece bunu çalıştırarak Docker compose yapabilirsiniz.
 
+### Sunum için GitHub Codespaces
+
+GitHub'da **Code → Codespaces → Create codespace on main** ile açılan terminalde:
+
+```bash
+bash sunum.sh
+```
+
+Betik rastgele bir yönetici şifresi ve JWT anahtarı üretir, `.env` dosyasına yazar (git'e girmez), uygulamayı başlatır ve giriş bilgilerini gösterir. Arayüz **Ports** sekmesindeki `5173` adresinden açılır.
+
 ---
 
 ## 2. Roller

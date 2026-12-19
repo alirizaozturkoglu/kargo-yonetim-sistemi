@@ -3,6 +3,9 @@ services:
     build: ./react
     ports:
       - "5173:5173"
+    environment:
+      VITE_API_URL: /api
+      KARGO_BACKEND_ADRESI: http://backend:8080
     develop:
       watch:
         - action: sync
@@ -23,9 +26,9 @@ services:
           path: ./backend/pom.xml
     environment:
       SERVER_ADDRESS: 0.0.0.0
-      KARGO_ILK_YONETICI_KULLANICI_ADI: "admin"
-      KARGO_ILK_YONETICI_SIFRE: "Devel0pment!"
-      KARGO_JWT_GIZLI_ANAHTAR: "J1ZQNSNBUVzVEMpOvr4Y9rVQcb9gvQJxfMYDMgPRFlA"
+      KARGO_ILK_YONETICI_KULLANICI_ADI: "${KARGO_ILK_YONETICI_KULLANICI_ADI:-admin}"
+      KARGO_ILK_YONETICI_SIFRE: "${KARGO_ILK_YONETICI_SIFRE:-Devel0pment!}"
+      KARGO_JWT_GIZLI_ANAHTAR: "${KARGO_JWT_GIZLI_ANAHTAR:-J1ZQNSNBUVzVEMpOvr4Y9rVQcb9gvQJxfMYDMgPRFlA}"
     volumes:
       - kargo-data:/app/data
 
