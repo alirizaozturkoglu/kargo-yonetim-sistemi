@@ -68,6 +68,18 @@ IntelliJ'de bu değerler *Run Configuration → Environment variables* alanına 
 
 Şifre, anahtar ya da `.env` dosyası **repoya eklenmez**. `data/` ve `logs/` klasörleri `.gitignore`'dadır.
 
+### React arayüzü
+
+Backend çalışırken ayrı bir terminalde (Node.js 22 veya üstü):
+
+```bash
+cd kargo-yonetim-sistemi/react
+npm install
+npm run dev
+```
+
+Arayüz `http://localhost:5173` adresinde açılır ve `http://localhost:8080/api` adresindeki backend'e bağlanır. Başka bir adres için `VITE_API_URL` ortam değişkeni kullanılır. "Mod: Demo" düğmesi, backend olmadan örnek veriyle gösterim içindir.
+
 ### Docker Compose İle Başlatmak
 > [!WARNING]
 > Compose şeması tamamen geliştirme içindir. İçindeki `admin` şifresi ve JWT anahtarı herkese açıktır, PRODDA KULLANILMAMALIDIR!

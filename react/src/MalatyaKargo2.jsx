@@ -1,4 +1,16 @@
 import { useState, useRef, useEffect } from "react";
+import DurumPenceresi from "./DurumPenceresi.jsx";
+import KargoFormu from "./KargoFormu.jsx";
+import {
+  ApiHatasi,
+  VARSAYILAN_API_ADRESI,
+  araciCevir,
+  istekGonder,
+  kargoyuCevir,
+  loguCevir,
+  subeyiCevir,
+  takibiCevir,
+} from "./api.js";
 
 const BASLANGIC_SUBELER = [
   { id: "SB-01", ad: "Malatya Merkez", sehir: "Malatya" },
@@ -20,6 +32,16 @@ const BASLANGIC_DENETIM = [
 ];
 
 const DURUM_AKISI = ["OLUSTURULDU", "SUBEDE", "DAGITIMDA", "TESLIM_EDILDI"];
+const DEMO_DURUMLAR = [
+  { durum: "OLUSTURULDU", etiket: "Oluşturuldu" },
+  { durum: "SUBEDE", etiket: "Şubede" },
+  { durum: "DAGITIMDA", etiket: "Dağıtımda" },
+  { durum: "TESLIM_EDILDI", etiket: "Teslim Edildi" },
+  { durum: "IPTAL", etiket: "İptal" },
+];
+const SON_DURUMLAR = ["TESLIM_EDILDI", "IADE_EDILDI", "IPTAL"];
+const SAYFA_BOYUTU = 20;
+const BOS_SAYILAR = { toplam: 0, dagitimda: 0, teslim: 0 };
 const SEKMELER = [
   { id: "kargo", etiket: "Kargo Listesi & Durum Yönetimi" },
   { id: "filo", etiket: "Şube & Araç Yönetimi" },
@@ -29,15 +51,16 @@ const SEKMELER = [
 const saatiAl = () => new Date().toTimeString().split(" ")[0];
 
 export default function MalatyaKargo() {
-  const [liveMode, setLiveMode] = useState(false);
-  const [apiUrl, setApiUrl] = useState("http://localhost:8080/api");
+  const [liveMode, setLiveMode] = useState(true);
+  const [apiUrl, setApiUrl] = useState(VARSAYILAN_API_ADRESI);
   const [jwtToken, setJwtToken] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
+  const [yetkiler, setYetkiler] = useState([]);
 
-  const [branches, setBranches] = useState(BASLANGIC_SUBELER);
-  const [vehicles, setVehicles] = useState(BASLANGIC_ARACLAR);
-  const [cargos, setCargos] = useState(BASLANGIC_KARGOLAR);
-  const [audits, setAudits] = useState(BASLANGIC_DENETIM);
+  const [branches, setBranches] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [cargos, setCargos] = useState([]);
+  const [audits, setAudits] = useState([]);
 
   const [loginOpen, setLoginOpen] = useState(false);
   const [loginError, setLoginError] = useState("");
@@ -47,11 +70,21 @@ export default function MalatyaKargo() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
+  const [durumlar, setDurumlar] = useState([]);
+  const [sayilar, setSayilar] = useState(BOS_SAYILAR);
+  const [sayfa, setSayfa] = useState(0);
+  const [toplamSayfa, setToplamSayfa] = useState(0);
+  const [yenileme, setYenileme] = useState(0);
+  const [secilenKargo, setSecilenKargo] = useState(null);
+  const [bildirim, setBildirim] = useState(null);
+
   const [logs, setLogs] = useState([]);
   const [consoleOpen, setConsoleOpen] = useState(true);
   const consoleRef = useRef(null);
 
   const auth = Boolean(jwtToken && currentUser);
+  const yetkiliMi = (yetki) => !liveMode || yetkiler.includes(yetki);
+  const sekmeler = SEKMELER.filter((s) => s.id !== "denetim" || yetkiliMi("LOG_GORUNTULE"));
 
   const gunlukYaz = (msg) => setLogs((prev) => [...prev, `[${saatiAl()}] ${msg}`]);
 
@@ -65,9 +98,34 @@ export default function MalatyaKargo() {
 
   const gunluguTemizle = () => setLogs([`[${saatiAl()}] Konsol temizlendi.`]);
 
+  const verileriAyarla = (demo) => {
+    setBranches(demo ? BASLANGIC_SUBELER : []);
+    setVehicles(demo ? BASLANGIC_ARACLAR : []);
+    setCargos(demo ? BASLANGIC_KARGOLAR : []);
+    setAudits(demo ? BASLANGIC_DENETIM : []);
+    setDurumlar(demo ? DEMO_DURUMLAR : []);
+    setSayilar(BOS_SAYILAR);
+    setSayfa(0);
+    setToplamSayfa(0);
+    setSearch("");
+    setStatusFilter("ALL");
+  };
+
+  const oturumuSifirla = () => {
+    setJwtToken(null);
+    setCurrentUser(null);
+    setYetkiler([]);
+    setSecilenKargo(null);
+    setBildirim(null);
+    setActiveTab("kargo");
+  };
+
   const moduDegistir = () => {
     const yeni = !liveMode;
     setLiveMode(yeni);
+    oturumuSifirla();
+    verileriAyarla(!yeni);
+    setTrackResult(null);
     gunlukYaz(yeni ? "Canlı API moduna geçildi." : "Demo moduna geçildi.");
   };
 
@@ -83,40 +141,94 @@ export default function MalatyaKargo() {
     return false;
   };
 
-  const denetimKaydiEkle = (islem, detay, actor = currentUser || "misafir") =>
-    setAudits((prev) => [{ zaman: saatiAl(), actor, islem, detay }, ...prev]);
+  // Canlı modda işlem loglarını backend tutar; buradaki kayıt sadece demo içindir.
+  const denetimKaydiEkle = (islem, detay, actor = currentUser || "misafir") => {
+    if (!liveMode) setAudits((prev) => [{ zaman: saatiAl(), actor, islem, detay }, ...prev]);
+  };
 
   async function apiCagir(method, path, body, fallback) {
-    const headers = { "Content-Type": "application/json" };
-    if (jwtToken) headers.Authorization = `Bearer ${jwtToken}`;
-
-    if (liveMode) {
-      try {
-        const adres = apiUrl.trim().replace(/\/+$/, "");
-        const res = await fetch(`${adres}${path}`, {
-          method,
-          headers,
-          body: body ? JSON.stringify(body) : undefined,
-        });
-        const data = await res.json().catch(() => ({ durum: res.status }));
-        gunlukYaz(`${method} ${path} -> HTTP ${res.status}: ${JSON.stringify(data)}`);
-        if (!res.ok) throw new Error(data.mesaj || `HTTP ${res.status}`);
-        return data;
-      } catch (err) {
-        gunlukYaz(`${method} ${path} -> Hata: ${err.message}`);
-        throw err;
-      }
+    if (!liveMode) {
+      const data = fallback();
+      gunlukYaz(`[DEMO] ${method} ${path}`);
+      return data;
     }
-    const data = fallback();
-    gunlukYaz(`[DEMO] ${method} ${path} -> ${JSON.stringify(data)}`);
-    return data;
+    try {
+      const data = await istekGonder(apiUrl, jwtToken, method, path, body);
+      gunlukYaz(`${method} ${path} -> Başarılı`);
+      return data;
+    } catch (err) {
+      gunlukYaz(`${method} ${path} -> Hata: ${err.message}`);
+      if (err instanceof ApiHatasi && err.durum === 401 && jwtToken) {
+        oturumuSifirla();
+        verileriAyarla(false);
+        setLoginError("Oturumunuz sona erdi. Lütfen tekrar giriş yapın.");
+        setLoginOpen(true);
+      }
+      throw err;
+    }
   }
+
+  const hatayiGoster = (err) => setBildirim({ hata: true, mesaj: err.message });
+  const islemTamam = (mesaj) => {
+    setBildirim({ hata: false, mesaj });
+    setYenileme((n) => n + 1);
+  };
+
+  useEffect(() => {
+    if (!liveMode || !jwtToken) return;
+    let gecerli = true;
+    const sayi = (durum) => apiCagir("GET", `/kargolar?boyut=1${durum ? `&durum=${durum}` : ""}`).then((s) => s.toplamEleman);
+    Promise.all([
+      apiCagir("GET", "/subeler"),
+      apiCagir("GET", "/araclar"),
+      apiCagir("GET", "/kargolar/durumlar"),
+      yetkiliMi("LOG_GORUNTULE") ? apiCagir("GET", "/islem-loglari?boyut=50") : { icerik: [] },
+      sayi(),
+      sayi("DAGITIMA_CIKTI"),
+      sayi("TESLIM_EDILDI"),
+    ])
+      .then(([subeler, araclar, durumListesi, loglar, toplam, dagitimda, teslim]) => {
+        if (!gecerli) return;
+        setBranches(subeler.map(subeyiCevir));
+        setVehicles(araclar.map(araciCevir));
+        setDurumlar(durumListesi);
+        setAudits(loglar.icerik.map(loguCevir));
+        setSayilar({ toplam, dagitimda, teslim });
+      })
+      .catch((err) => gecerli && hatayiGoster(err));
+    return () => {
+      gecerli = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveMode, jwtToken, yenileme]);
+
+  useEffect(() => {
+    if (!liveMode || !jwtToken) return;
+    let gecerli = true;
+    const bekleme = setTimeout(() => {
+      const sorgu = new URLSearchParams({ sayfa, boyut: SAYFA_BOYUTU });
+      if (statusFilter !== "ALL") sorgu.set("durum", statusFilter);
+      if (search.trim()) sorgu.set("takipNo", search.trim());
+      apiCagir("GET", `/kargolar?${sorgu}`)
+        .then((sonuc) => {
+          if (!gecerli) return;
+          setCargos(sonuc.icerik.map(kargoyuCevir));
+          setToplamSayfa(sonuc.toplamSayfa);
+        })
+        .catch((err) => gecerli && hatayiGoster(err));
+    }, 250);
+    return () => {
+      gecerli = false;
+      clearTimeout(bekleme);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveMode, jwtToken, yenileme, sayfa, statusFilter, search]);
 
  async function oturumAc(e) {
   e.preventDefault();
   const form = e.currentTarget;
   const kullaniciAdi = form.kullaniciAdi.value.trim();
-  const sifre = form.sifre.value.trim();
+  const sifre = form.sifre.value;
   if (!kullaniciAdi || !sifre) {
     setLoginError("Kullanıcı adı ve şifre boş bırakılamaz.");
     return;
@@ -126,11 +238,12 @@ export default function MalatyaKargo() {
       kullaniciAdi,
       token: `demo-jwt-${Date.now()}`,
     }));
-    const gelenToken = res?.token || res?.accessToken || res?.jwt || (!liveMode ? `jwt-${Date.now()}` : null);
+    const gelenToken = res?.token;
     if (!gelenToken) {
       throw new Error("Sunucu yanıtında token bulunamadı.");
     }
-    setCurrentUser(res?.kullaniciAdi || kullaniciAdi);
+    setCurrentUser(res.personel?.kullaniciAdi || kullaniciAdi);
+    setYetkiler(res.personel?.yetkiler ?? []);
     setJwtToken(gelenToken);
     setLoginOpen(false);
     denetimKaydiEkle("OTURUM_ACILDI", `${kullaniciAdi} personel girişi yaptı`, kullaniciAdi);
@@ -141,9 +254,8 @@ export default function MalatyaKargo() {
 
   function oturumuKapat() {
     denetimKaydiEkle("OTURUM_KAPATILDI", `${currentUser} çıkış yaptı`);
-    setJwtToken(null);
-    setCurrentUser(null);
-    setActiveTab("kargo");
+    oturumuSifirla();
+    if (liveMode) verileriAyarla(false);
     gunlukYaz("Oturum kapatıldı, Misafir moduna dönüldü.");
   }
 
@@ -168,9 +280,9 @@ export default function MalatyaKargo() {
         null,
         () => cargos.find((c) => c.takipNo === code) || null
       );
-      setTrackResult(found ? { tip: "bulundu", kargo: found } : { tip: "yok", code });
-    } catch (_) {
-      setTrackResult({ tip: "hata" });
+      setTrackResult(found ? { tip: "bulundu", kargo: liveMode ? takibiCevir(found) : found } : { tip: "yok", code });
+    } catch (err) {
+      setTrackResult(err.durum === 404 ? { tip: "yok", code } : { tip: "hata", mesaj: err.message });
     }
   }
 
@@ -215,6 +327,21 @@ export default function MalatyaKargo() {
     e.preventDefault();
     if (!yetkiKontrolEt("Şube Ekleme")) return;
     const form = e.currentTarget;
+    if (liveMode) {
+      const istek = {
+        kod: form.branchCode.value.trim().toUpperCase(),
+        ad: form.branchName.value.trim(),
+        il: form.branchCity.value.trim(),
+      };
+      try {
+        await apiCagir("POST", "/subeler", istek);
+        form.reset();
+        islemTamam(`${istek.ad} şubesi eklendi.`);
+      } catch (err) {
+        hatayiGoster(err);
+      }
+      return;
+    }
     const yeni = {
       id: `SB-0${branches.length + 1}`,
       ad: form.branchName.value.trim(),
@@ -232,6 +359,21 @@ export default function MalatyaKargo() {
     e.preventDefault();
     if (!yetkiKontrolEt("Araç Ekleme")) return;
     const form = e.currentTarget;
+    if (liveMode) {
+      const istek = {
+        tur: form.vehicleType.value,
+        plaka: form.plate.value.trim().toUpperCase(),
+        subeId: Number(form.vehicleBranch.value),
+      };
+      try {
+        await apiCagir("POST", "/araclar", istek);
+        form.reset();
+        islemTamam(`${istek.plaka} plakalı araç eklendi.`);
+      } catch (err) {
+        hatayiGoster(err);
+      }
+      return;
+    }
     const yeni = {
       plaka: form.plate.value.trim().toUpperCase(),
       tur: form.vehicleType.value,
@@ -247,7 +389,8 @@ export default function MalatyaKargo() {
   }
 
   const q = search.trim().toLowerCase();
-  const filtrelenmis = cargos.filter(
+  // Canlı modda filtreleme ve sayfalama backend'de yapılır.
+  const filtrelenmis = liveMode ? cargos : cargos.filter(
     (c) =>
       (statusFilter === "ALL" || c.durum === statusFilter) &&
       (!q ||
@@ -255,6 +398,14 @@ export default function MalatyaKargo() {
         c.gonderici.toLowerCase().includes(q) ||
         c.alici.toLowerCase().includes(q))
   );
+
+  const gosterilenSayilar = liveMode
+    ? sayilar
+    : {
+        toplam: cargos.length,
+        dagitimda: cargos.filter((c) => c.durum === "DAGITIMDA").length,
+        teslim: cargos.filter((c) => c.durum === "TESLIM_EDILDI").length,
+      };
 
   const input = "border border-slate-300 rounded-lg";
 
@@ -306,13 +457,15 @@ export default function MalatyaKargo() {
                 Personel / Admin Girişi
               </button>
             )}
-            <button
-              type="button"
-              onClick={swingPenceresiniAc}
-              className="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 px-3 py-1.5 rounded-lg font-semibold cursor-pointer"
-            >
-              Swing Penceresini Aç
-            </button>
+            {!liveMode && (
+              <button
+                type="button"
+                onClick={swingPenceresiniAc}
+                className="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 px-3 py-1.5 rounded-lg font-semibold cursor-pointer"
+              >
+                Swing Penceresini Aç
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -336,11 +489,25 @@ export default function MalatyaKargo() {
 
         {auth && (
           <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <Stat etiket="Toplam Kargo" deger={cargos.length} renk="text-slate-900" />
-            <Stat etiket="Dağıtımda" deger={cargos.filter((c) => c.durum === "DAGITIMDA").length} renk="text-orange-600" />
-            <Stat etiket="Teslim Edildi" deger={cargos.filter((c) => c.durum === "TESLIM_EDILDI").length} renk="text-emerald-600" />
+            <Stat etiket="Toplam Kargo" deger={gosterilenSayilar.toplam} renk="text-slate-900" />
+            <Stat etiket="Dağıtımda" deger={gosterilenSayilar.dagitimda} renk="text-orange-600" />
+            <Stat etiket="Teslim Edildi" deger={gosterilenSayilar.teslim} renk="text-emerald-600" />
             <Stat etiket="Şube / Filo" deger={`${branches.length} / ${vehicles.length}`} renk="text-indigo-600" />
           </section>
+        )}
+
+        {bildirim && (
+          <div
+            role="status"
+            className={`rounded-xl border px-4 py-3 text-xs flex justify-between gap-2 ${
+              bildirim.hata ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"
+            }`}
+          >
+            <span>{bildirim.mesaj}</span>
+            <button type="button" onClick={() => setBildirim(null)} aria-label="Bildirimi kapat" className="font-bold cursor-pointer">
+              ✕
+            </button>
+          </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -372,15 +539,26 @@ export default function MalatyaKargo() {
               {trackResult?.tip === "bulundu" && (
                 <>
                   <b>{trackResult.kargo.takipNo}</b> | {trackResult.kargo.gonderici} → {trackResult.kargo.alici} | Şube:{" "}
-                  <b>{trackResult.kargo.sube}</b> | Ücret: <b>{trackResult.kargo.ucret} ₺</b> | Durum:{" "}
-                  <b className="text-orange-600">{trackResult.kargo.durum}</b>
+                  <b>{trackResult.kargo.sube}</b>
+                  {trackResult.kargo.ucret != null && (
+                    <>
+                      {" "}| Ücret: <b>{trackResult.kargo.ucret} ₺</b>
+                    </>
+                  )}
+                  {trackResult.kargo.tahminiTeslim && (
+                    <>
+                      {" "}| Tahmini teslim:{" "}
+                      <b>{new Date(`${trackResult.kargo.tahminiTeslim}T00:00`).toLocaleDateString("tr-TR")}</b>
+                    </>
+                  )}{" "}
+                  | Durum: <b className="text-orange-600">{trackResult.kargo.durumEtiketi ?? trackResult.kargo.durum}</b>
                 </>
               )}
               {trackResult?.tip === "yok" && (
                 <span className="text-rose-600 font-semibold">{trackResult.code} numaralı kargo kaydı bulunamadı.</span>
               )}
               {trackResult?.tip === "hata" && (
-                <span className="text-rose-600 font-semibold">Sorgulama sırasında sunucu hatası oluştu.</span>
+                <span className="text-rose-600 font-semibold">{trackResult.mesaj}</span>
               )}
             </div>
           </section>
@@ -412,6 +590,13 @@ export default function MalatyaKargo() {
                   Personel Girişi Yap
                 </button>
               </div>
+            ) : liveMode ? (
+              <KargoFormu
+                subeler={branches}
+                cikisSubesiSecilir={yetkiliMi("TUM_SUBELER")}
+                cagir={apiCagir}
+                olusturuldu={(k) => islemTamam(`Kargo oluşturuldu. Takip no: ${k.takipNo}, ücret: ${k.ucret} ₺`)}
+              />
             ) : (
               <form onSubmit={kargoOlustur} className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <input name="sender" type="text" placeholder="Gönderici Adı" required className={`${input} px-3 py-2`} />
@@ -470,7 +655,7 @@ export default function MalatyaKargo() {
         ) : (
           <div className="space-y-4">
             <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-2 text-xs font-semibold">
-              {SEKMELER.map((s) => (
+              {sekmeler.map((s) => (
                 <button
                   key={s.id}
                   type="button"
@@ -494,21 +679,27 @@ export default function MalatyaKargo() {
                     <input
                       type="text"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Takip no veya kişi ara..."
+                      onChange={(e) => {
+                        setSearch(e.target.value);
+                        setSayfa(0);
+                      }}
+                      placeholder={liveMode ? "Takip no ara..." : "Takip no veya kişi ara..."}
                       className={`${input} px-2.5 py-1.5 w-44`}
                     />
                     <select
                       value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
+                      onChange={(e) => {
+                        setStatusFilter(e.target.value);
+                        setSayfa(0);
+                      }}
                       className={`${input} px-2.5 py-1.5 bg-white`}
                     >
                       <option value="ALL">Tüm Durumlar</option>
-                      <option value="OLUSTURULDU">Oluşturuldu</option>
-                      <option value="SUBEDE">Şubede</option>
-                      <option value="DAGITIMDA">Dağıtımda</option>
-                      <option value="TESLIM_EDILDI">Teslim Edildi</option>
-                      <option value="IPTAL">İptal</option>
+                      {durumlar.map((d) => (
+                        <option key={d.durum} value={d.durum}>
+                          {d.etiket}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -517,7 +708,7 @@ export default function MalatyaKargo() {
                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
                       <th className="py-2 px-3">Takip No</th>
                       <th className="py-2 px-3">Gönderici → Alıcı</th>
-                      <th className="py-2 px-3">Tür / Desi</th>
+                      <th className="py-2 px-3">{liveMode ? "Tür / Ağırlık" : "Tür / Desi"}</th>
                       <th className="py-2 px-3">Şube / Ücret</th>
                       <th className="py-2 px-3">Durum</th>
                       <th className="py-2 px-3 text-right">İşlem</th>
@@ -525,7 +716,7 @@ export default function MalatyaKargo() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filtrelenmis.map((c) => {
-                      const aktif = c.durum !== "TESLIM_EDILDI" && c.durum !== "IPTAL";
+                      const aktif = !SON_DURUMLAR.includes(c.durum);
                       const renk =
                         c.durum === "TESLIM_EDILDI"
                           ? "text-emerald-600"
@@ -539,14 +730,22 @@ export default function MalatyaKargo() {
                             {c.gonderici} → {c.alici}
                           </td>
                           <td className="py-2 px-3">
-                            {c.tur} ({c.desi} desi)
+                            {c.tur} ({c.olcu ?? `${c.desi} desi`})
                           </td>
                           <td className="py-2 px-3">
-                            {c.sube} • <b>{c.ucret} ₺</b>
+                            {c.sube}
+                            {c.varisSubesi && ` → ${c.varisSubesi}`} • <b>{c.ucret} ₺</b>
                           </td>
-                          <td className={`py-2 px-3 font-semibold ${renk}`}>{c.durum}</td>
+                          <td className={`py-2 px-3 font-semibold ${renk}`}>{c.durumEtiketi ?? c.durum}</td>
                           <td className="py-2 px-3 text-right space-x-1">
-                            {aktif ? (
+                            {aktif && liveMode ? (
+                              <button
+                                onClick={() => setSecilenKargo(c)}
+                                className="bg-emerald-600 text-white px-2 py-1 rounded-lg cursor-pointer"
+                              >
+                                Durum Değiştir
+                              </button>
+                            ) : aktif ? (
                               <>
                                 <button
                                   onClick={() => kargoDurumunuGuncelle(c.takipNo)}
@@ -570,6 +769,30 @@ export default function MalatyaKargo() {
                     })}
                   </tbody>
                 </table>
+                {filtrelenmis.length === 0 && <p className="py-4 text-center text-xs text-slate-500">Kargo bulunamadı.</p>}
+                {liveMode && toplamSayfa > 1 && (
+                  <div className="flex items-center justify-end gap-2 mt-3 text-xs">
+                    <button
+                      type="button"
+                      disabled={sayfa === 0}
+                      onClick={() => setSayfa(sayfa - 1)}
+                      className={`${input} px-2.5 py-1.5 disabled:opacity-40 cursor-pointer`}
+                    >
+                      Önceki
+                    </button>
+                    <span>
+                      {sayfa + 1} / {toplamSayfa}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={sayfa + 1 >= toplamSayfa}
+                      onClick={() => setSayfa(sayfa + 1)}
+                      className={`${input} px-2.5 py-1.5 disabled:opacity-40 cursor-pointer`}
+                    >
+                      Sonraki
+                    </button>
+                  </div>
+                )}
               </section>
             )}
 
@@ -577,13 +800,26 @@ export default function MalatyaKargo() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <section className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
                   <h2 className="font-bold text-sm">Şubeler</h2>
-                  <form onSubmit={subeEkle} className="flex gap-2 text-xs">
-                    <input name="branchName" type="text" placeholder="Şube Adı" required className={`flex-1 ${input} px-2.5 py-1.5`} />
-                    <input name="branchCity" type="text" placeholder="Şehir" required className={`w-28 ${input} px-2.5 py-1.5`} />
-                    <button type="submit" className="bg-slate-900 text-white px-3 py-1.5 rounded-lg font-semibold cursor-pointer">
-                      Ekle
-                    </button>
-                  </form>
+                  {yetkiliMi("SUBE_YONET") && (
+                    <form onSubmit={subeEkle} className="flex flex-wrap gap-2 text-xs">
+                      {liveMode && (
+                        <input
+                          name="branchCode"
+                          type="text"
+                          placeholder="IST01"
+                          pattern="[A-Za-z]{3}[0-9]{2}"
+                          title="3 harf ve 2 rakam. Örnek: IST01"
+                          required
+                          className={`w-20 ${input} px-2.5 py-1.5 font-mono`}
+                        />
+                      )}
+                      <input name="branchName" type="text" placeholder="Şube Adı" required className={`flex-1 ${input} px-2.5 py-1.5`} />
+                      <input name="branchCity" type="text" placeholder="Şehir" required className={`w-28 ${input} px-2.5 py-1.5`} />
+                      <button type="submit" className="bg-slate-900 text-white px-3 py-1.5 rounded-lg font-semibold cursor-pointer">
+                        Ekle
+                      </button>
+                    </form>
+                  )}
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="bg-slate-50 border-b text-slate-600">
@@ -595,7 +831,7 @@ export default function MalatyaKargo() {
                     <tbody className="divide-y divide-slate-100">
                       {branches.map((b) => (
                         <tr key={b.id}>
-                          <td className="py-1.5 px-2 font-mono">{b.id}</td>
+                          <td className="py-1.5 px-2 font-mono">{b.kod ?? b.id}</td>
                           <td className="py-1.5 px-2 font-semibold">{b.ad}</td>
                           <td className="py-1.5 px-2">{b.sehir}</td>
                         </tr>
@@ -606,18 +842,31 @@ export default function MalatyaKargo() {
 
                 <section className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
                   <h2 className="font-bold text-sm">Araç Filosu</h2>
-                  <form onSubmit={aracEkle} className="flex flex-wrap gap-2 text-xs">
-                    <input name="plate" type="text" placeholder="Plaka" required className={`w-32 ${input} px-2.5 py-1.5 font-mono`} />
-                    <select name="vehicleType" className={`${input} px-2.5 py-1.5 bg-white`}>
-                      <option value="KAMYON">Kamyon</option>
-                      <option value="KAMYONET">Kamyonet</option>
-                      <option value="MOTOSIKLET">Motosiklet</option>
-                    </select>
-                    <input name="capacity" type="number" min="50" placeholder="Kapasite (kg)" required className={`w-28 ${input} px-2.5 py-1.5`} />
-                    <button type="submit" className="bg-orange-500 text-white px-3 py-1.5 rounded-lg font-semibold cursor-pointer">
-                      Ekle
-                    </button>
-                  </form>
+                  {yetkiliMi("ARAC_YONET") && (
+                    <form onSubmit={aracEkle} className="flex flex-wrap gap-2 text-xs">
+                      <input name="plate" type="text" placeholder="Plaka" required className={`w-32 ${input} px-2.5 py-1.5 font-mono`} />
+                      <select name="vehicleType" className={`${input} px-2.5 py-1.5 bg-white`}>
+                        <option value="KAMYON">Kamyon</option>
+                        <option value="KAMYONET">Kamyonet</option>
+                        <option value="MOTOSIKLET">Motosiklet</option>
+                      </select>
+                      {liveMode ? (
+                        <select name="vehicleBranch" required defaultValue="" aria-label="Aracın şubesi" className={`${input} px-2.5 py-1.5 bg-white`}>
+                          <option value="" disabled>Şube</option>
+                          {branches.filter((b) => b.aktif).map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.ad}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input name="capacity" type="number" min="50" placeholder="Kapasite (kg)" required className={`w-28 ${input} px-2.5 py-1.5`} />
+                      )}
+                      <button type="submit" className="bg-orange-500 text-white px-3 py-1.5 rounded-lg font-semibold cursor-pointer">
+                        Ekle
+                      </button>
+                    </form>
+                  )}
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="bg-slate-50 border-b text-slate-600">
@@ -630,7 +879,9 @@ export default function MalatyaKargo() {
                     <tbody className="divide-y divide-slate-100">
                       {vehicles.map((v, i) => (
                         <tr key={`${v.plaka}-${i}`}>
-                          <td className="py-1.5 px-2 font-mono font-bold">{v.plaka}</td>
+                          <td className="py-1.5 px-2 font-mono font-bold">{v.plaka}
+                            {v.sube && <span className="block font-sans font-normal text-slate-500">{v.sube}</span>}
+                          </td>
                           <td className="py-1.5 px-2">{v.tur}</td>
                           <td className="py-1.5 px-2">{v.kapasite} kg</td>
                           <td className="py-1.5 px-2 text-emerald-600 font-semibold">{v.durum}</td>
@@ -650,7 +901,7 @@ export default function MalatyaKargo() {
                 </div>
                 <ul className="divide-y divide-slate-100 text-xs font-mono">
                   {audits.map((a, i) => (
-                    <li key={i} className="py-2 flex flex-wrap justify-between gap-2">
+                    <li key={a.id ?? i} className="py-2 flex flex-wrap justify-between gap-2">
                       <span>
                         <b className="text-slate-800">
                           [{a.zaman}] {a.islem}
@@ -673,7 +924,7 @@ export default function MalatyaKargo() {
               onClick={() => setConsoleOpen((o) => !o)}
               className="text-xs font-mono font-bold text-amber-400 cursor-pointer"
             >
-              <span>{consoleOpen ? "▼" : "▶"}</span> Canlı API &amp; Swing Köprü Konsolu
+              <span>{consoleOpen ? "▼" : "▶"}</span> Canlı API Konsolu
             </button>
             <button
               type="button"
@@ -690,6 +941,17 @@ export default function MalatyaKargo() {
           )}
         </section>
       </main>
+
+      {secilenKargo && (
+        <DurumPenceresi
+          key={secilenKargo.takipNo}
+          kargo={secilenKargo}
+          araclar={vehicles}
+          cagir={apiCagir}
+          kapat={() => setSecilenKargo(null)}
+          degisti={islemTamam}
+        />
+      )}
 
       {loginOpen && (
         <div className="fixed inset-0 bg-slate-950/60 z-30 flex items-center justify-center p-4">
