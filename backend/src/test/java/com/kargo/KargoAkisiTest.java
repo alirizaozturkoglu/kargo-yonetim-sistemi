@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.net.URI;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -243,6 +244,22 @@ class KargoAkisiTest {
                 }))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.hataKodu").value("COK_FAZLA_ISTEK"));
+    }
+
+    @Test
+    void hizSiniriKodlanmisAdresleAsilamaz() throws Exception {
+        for (int sira = 0; sira < 30; sira++) {
+            istekGonderici.perform(get(URI.create("/api/t%61kip/KRG23456789AB")).with(istek -> {
+                istek.setRemoteAddr("10.20.30.41");
+                return istek;
+            })).andExpect(status().isNotFound());
+        }
+
+        istekGonderici.perform(get(URI.create("/api/t%61kip/KRG23456789AB")).with(istek -> {
+                    istek.setRemoteAddr("10.20.30.41");
+                    return istek;
+                }))
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test

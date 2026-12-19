@@ -212,6 +212,24 @@ class GuvenlikEntegrasyonTest {
     }
 
     @Test
+    void besHataliMevcutSifredenSonraSifreDegistirilemez() throws Exception {
+        String token = token(GOREVLI_KULLANICI_ADI, gorevliSifresi);
+        for (int deneme = 0; deneme < 5; deneme++) {
+            sifreDegistirmeIstegi(token, TestSifreleri.rastgele()).andExpect(status().isUnprocessableContent());
+        }
+
+        sifreDegistirmeIstegi(token, gorevliSifresi).andExpect(status().isUnprocessableContent());
+    }
+
+    private ResultActions sifreDegistirmeIstegi(String token, String mevcutSifre) throws Exception {
+        return istekGonderici.perform(put("/api/auth/sifre")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mevcutSifre\":\"%s\",\"yeniSifre\":\"%s\"}"
+                        .formatted(mevcutSifre, TestSifreleri.rastgele())));
+    }
+
+    @Test
     void yoneticiKendiniVeSonYoneticiyiPasiflestiremez() throws Exception {
         String token = token(YONETICI_KULLANICI_ADI, yoneticiSifresi);
 

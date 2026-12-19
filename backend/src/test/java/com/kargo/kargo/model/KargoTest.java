@@ -8,6 +8,7 @@ import com.kargo.ortak.istisna.GecersizDurumGecisiException;
 import com.kargo.ortak.istisna.IsKuraliIhlaliException;
 import com.kargo.ortak.model.Boyut;
 import com.kargo.ortak.model.Telefon;
+import com.kargo.sube.model.Sube;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -114,6 +115,18 @@ class KargoTest {
 
         assertThatThrownBy(() -> kargo.durumDegistir(KargoDurumu.VARIS_SUBESINDE, null, veri.ankaraGorevlisi, ZAMAN))
                 .isInstanceOf(GecersizDurumGecisiException.class);
+    }
+
+    @Test
+    void ayniIldekiSubeyeGidenKargoTransferMerkeziniAtlayabilir() {
+        Sube besiktas = new Sube("IST02", "Beşiktaş", "istanbul");
+        StandartKargo kargo = new StandartKargo(veri.bilgiler("2", new Boyut(10, 10, 10), besiktas));
+        kargo.durumDegistir(KargoDurumu.SUBEDE_KABUL, null, veri.istanbulGorevlisi, ZAMAN);
+
+        kargo.durumDegistir(KargoDurumu.VARIS_SUBESINDE, null, veri.istanbulGorevlisi, ZAMAN);
+
+        assertThat(kargo.durum()).isEqualTo(KargoDurumu.VARIS_SUBESINDE);
+        assertThat(kargo.mevcutSube()).isSameAs(besiktas);
     }
 
     @Test

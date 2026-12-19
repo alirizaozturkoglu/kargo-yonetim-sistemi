@@ -168,7 +168,7 @@ public abstract class Kargo extends TemelEntity implements Ucretlendirilebilir {
                     + yeniDurum.etiket() + "' durumuna geçilemez.");
         }
         if (durum == KargoDurumu.SUBEDE_KABUL && yeniDurum == KargoDurumu.VARIS_SUBESINDE && !ayniSehirIciMi()) {
-            throw new GecersizDurumGecisiException("Çıkış ve varış şubesi farklı olduğu için kargo önce transfer merkezine gitmeli.");
+            throw new GecersizDurumGecisiException("Çıkış ve varış şubesi farklı illerde olduğu için kargo önce transfer merkezine gitmeli.");
         }
         String temizAciklama = bosIseNull(aciklama);
         if (yeniDurum.aciklamaZorunluMu() && temizAciklama == null) {
@@ -212,7 +212,7 @@ public abstract class Kargo extends TemelEntity implements Ucretlendirilebilir {
     }
 
     public boolean ayniSehirIciMi() {
-        return cikisSubesi.equals(varisSubesi);
+        return cikisSubesi.ayniIldeMi(varisSubesi);
     }
 
     public List<HareketKaydi> hareketler() {

@@ -7,8 +7,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -57,7 +59,7 @@ public class IstekHizSiniri extends OncePerRequestFilter {
     }
 
     private Optional<String> sinirliYol(HttpServletRequest istek) {
-        String istekYolu = istek.getRequestURI();
+        String istekYolu = UriUtils.decode(istek.getRequestURI(), StandardCharsets.UTF_8);
         return yolSinirlari.keySet().stream().filter(istekYolu::startsWith).findFirst();
     }
 

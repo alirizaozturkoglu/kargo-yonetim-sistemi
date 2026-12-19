@@ -95,6 +95,9 @@ public class KimlikDogrulamaServisiImpl implements KimlikDogrulamaServisi {
     public GirisCevabi sifreDegistir(Long personelId, SifreDegistirIstegi istek) {
         Instant simdi = Instant.now(saat);
         Personel personel = personeliBul(personelId);
+        if (personel.kilitliMi(simdi)) {
+            throw new IsKuraliIhlaliException("Çok sayıda hatalı deneme yapıldı. Lütfen daha sonra tekrar deneyin.");
+        }
         if (!personel.sifreEslesiyorMu(istek.mevcutSifre(), sifreKodlayici)) {
             personel.basarisizGirisKaydet(simdi, girisAyarlari.enFazlaBasarisizGiris(), girisAyarlari.kilitSuresi());
             throw new IsKuraliIhlaliException("Mevcut şifre hatalı.");

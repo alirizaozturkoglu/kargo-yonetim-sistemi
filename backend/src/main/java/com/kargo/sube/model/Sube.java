@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 public class Sube extends TemelEntity {
 
     private static final Pattern KOD_BICIMI = Pattern.compile("^[A-Z]{3}\\d{2}$");
+    private static final Locale TURKCE = Locale.forLanguageTag("tr");
 
     @Column(name = "kod", nullable = false, unique = true, updatable = false, length = 5)
     private String kod;
@@ -43,6 +44,10 @@ public class Sube extends TemelEntity {
 
     public void aktiflikDegistir(boolean aktif) {
         this.aktif = aktif;
+    }
+
+    public boolean ayniIldeMi(Sube diger) {
+        return il.toLowerCase(TURKCE).equals(diger.il().toLowerCase(TURKCE));
     }
 
     public static String kodDogrula(String hamKod) {
