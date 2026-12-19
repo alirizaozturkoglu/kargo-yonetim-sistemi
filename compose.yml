@@ -27,4 +27,7 @@ services:
       KARGO_ILK_YONETICI_SIFRE: "Devel0pment!"
       KARGO_JWT_GIZLI_ANAHTAR: "J1ZQNSNBUVzVEMpOvr4Y9rVQcb9gvQJxfMYDMgPRFlA"
     volumes:
-      - ./backend/data:/app/data:rw
+      - kargo-data:/app/data
+
+volumes:
+  kargo-data:

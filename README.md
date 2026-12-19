@@ -23,6 +23,13 @@ cd kargo-yonetim-sistemi/backend
 .\mvnw spring-boot:run
 ```
 
+Mac/Linux:
+
+```bash
+cd kargo-yonetim-sistemi/backend
+./mvnw spring-boot:run
+```
+
 | Adres | Ne |
 |---|---|
 | `http://localhost:8080/api` | API |
@@ -39,6 +46,14 @@ $env:KARGO_ILK_YONETICI_SIFRE="<guclu-bir-sifre>"
 .\mvnw spring-boot:run
 ```
 
+Mac/Linux:
+
+```bash
+export KARGO_ILK_YONETICI_KULLANICI_ADI="<kullanici-adi>"
+export KARGO_ILK_YONETICI_SIFRE="<guclu-bir-sifre>"
+./mvnw spring-boot:run
+```
+
 IntelliJ'de bu değerler *Run Configuration → Environment variables* alanına yazılır. Yönetici oluştuktan sonra bu iki değişkeni **silin**. Diğer personeli yönetici, API üzerinden ekler.
 
 ### Ortam değişkenleri
@@ -53,9 +68,21 @@ IntelliJ'de bu değerler *Run Configuration → Environment variables* alanına 
 
 Şifre, anahtar ya da `.env` dosyası **repoya eklenmez**. `data/` ve `logs/` klasörleri `.gitignore`'dadır.
 
+### React arayüzü
+
+Backend çalışırken ayrı bir terminalde (Node.js 22 veya üstü):
+
+```bash
+cd kargo-yonetim-sistemi/react
+npm install
+npm run dev
+```
+
+Arayüz `http://localhost:5173` adresinde açılır ve `http://localhost:8080/api` adresindeki backend'e bağlanır. Başka bir adres için `VITE_API_URL` ortam değişkeni kullanılır. "Mod: Demo" düğmesi, backend olmadan örnek veriyle gösterim içindir.
+
 ### Docker Compose İle Başlatmak
 > [!WARNING]
-> Compose şeması tamamen geliştime için yapılmıştır, PRODDA KULLANILMAMALIDIR!!
+> Compose şeması tamamen geliştirme içindir. İçindeki `admin` şifresi ve JWT anahtarı herkese açıktır, PRODDA KULLANILMAMALIDIR!
 ```
 docker compose watch
 ```
@@ -91,6 +118,7 @@ Ayrıntılar ve örnek gövdeler Swagger UI'da. Tarih/zaman alanları ISO-8601 b
 |---|---|---|---|
 | GET | `/api/takip/{takipNo}` | Herkes | Girişsiz kargo sorgusu (maskeli). IP başına dakikada 30 istek |
 | GET | `/api/subeler` | Personel | Şube listesi (seçim kutuları için) |
+| GET | `/api/subeler/{id}` | Personel | Şube ayrıntısı |
 | POST / PUT / PATCH | `/api/subeler`, `/{id}`, `/{id}/aktiflik` | Yönetici | Şube ekle / güncelle / aktiflik |
 | POST | `/api/musteriler/gondericiler`, `/api/musteriler/alicilar` | Personel | Gönderici / alıcı ekle |
 | GET | `/api/musteriler?tur=&telefon=&arama=` | Personel | Müşteri ara |
@@ -104,6 +132,7 @@ Ayrıntılar ve örnek gövdeler Swagger UI'da. Tarih/zaman alanları ISO-8601 b
 | PATCH | `/api/kargolar/{takipNo}/durum` | Personel | `{ yeniDurum, aciklama }` |
 | POST | `/api/kargolar/{takipNo}/iptal` | Personel | `{ aciklama }`. Sadece "Oluşturuldu" durumunda |
 | GET | `/api/araclar?subeId=&durum=&tur=` | Personel | Araçlar, doluluk ve yük listesi |
+| GET | `/api/araclar/{id}` | Personel | Araç ayrıntısı. Görevli sadece kendi şubesinin aracını görür |
 | POST | `/api/araclar` | Yönetici | `{ tur, plaka, subeId }` |
 | PUT | `/api/araclar/{id}/gorevli` | Yönetici | `{ gorevliId }` (boş = atamayı kaldır) |
 | PATCH | `/api/araclar/{id}/durum` | Yönetici | `{ durum: MUSAIT / YOLDA / BAKIMDA }` |
@@ -186,7 +215,7 @@ Bütün hatalar aynı biçimde (RFC 9457) döner:
 
 ## 6. Güvenlik
 
-- **Hazır hesap yok.** İlk yönetici sadece ortam değişkeniyle oluşturulur, kayıt (sign-up) uç noktası yoktur.
+- **Kodda hazır hesap yok.** İlk yönetici sadece ortam değişkeniyle oluşturulur, kayıt (sign-up) uç noktası yoktur. Tek istisna, geliştirme amaçlı `compose.yml` dosyasındaki `admin` hesabıdır.
 - Şifreler BCrypt ile saklanır. En az 10 karakter, harf ve rakam içermeli, kullanıcı adını içermemeli.
 - 5 hatalı girişte hesap 15 dakika kilitlenir. Giriş ucu IP başına dakikada 20 istekle sınırlıdır. Hata mesajı, kullanıcı adının var olup olmadığını belli etmez.
 - JWT 8 saat geçerlidir. Şifre değişince, personel pasifleştirilince ya da şubesi değişince eski token'lar anında geçersiz olur.
@@ -197,6 +226,14 @@ Bütün hatalar aynı biçimde (RFC 9457) döner:
 ---
 
 ## 7. Proje yapısı ve nesneye yönelik tasarım
+
+| Klasör | İçerik |
+|---|---|
+| `backend/` | Spring Boot REST API |
+| `react/` | React + Vite web arayüzü |
+| `frontend/` | Java konsol ve Swing uygulaması (API'den bağımsız çalışır) |
+
+Backend paketleri:
 
 ```
 backend/src/main/java/com/kargo/
@@ -229,6 +266,13 @@ Her paket `model / repository / servis / dto / web` katmanlarına ayrılır. Con
 ```powershell
 cd kargo-yonetim-sistemi/backend
 .\mvnw verify
+```
+
+Mac/Linux:
+
+```bash
+cd kargo-yonetim-sistemi/backend
+./mvnw verify
 ```
 
 - Testler bellek içi ayrı bir veritabanında çalışır ve `backend/data/` klasörüne dokunmaz.
