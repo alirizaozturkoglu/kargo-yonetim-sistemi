@@ -59,7 +59,11 @@ export default function DurumPenceresi({ kargo, araclar, cagir, kapat, degisti }
 
   return (
     <div className="fixed inset-0 bg-slate-950/60 z-30 flex items-center justify-center p-4">
-      <div role="dialog" aria-label="Kargo durumu" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-3 text-xs">
+      <div
+        role="dialog"
+        aria-label="Kargo durumu"
+        className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-3 text-xs"
+      >
         <h3 className="font-bold text-sm">{kargo.takipNo}</h3>
         <p>
           Şu anki durum: <b>{kargo.durumEtiketi}</b> ({kargo.sube})
@@ -75,8 +79,15 @@ export default function DurumPenceresi({ kargo, araclar, cagir, kapat, degisti }
             <div className="space-y-2 border border-slate-200 rounded-lg p-2.5">
               <p>Dağıtıma çıkmadan önce kargo bir araca yüklenmeli.</p>
               <div className="flex gap-2">
-                <select value={aracId} onChange={(e) => setAracId(e.target.value)} aria-label="Araç" className={ALAN}>
-                  <option value="">{uygunAraclar.length ? "Araç seçin" : "Bu şubede araç yok"}</option>
+                <select
+                  value={aracId}
+                  onChange={(e) => setAracId(e.target.value)}
+                  aria-label="Araç"
+                  className={ALAN}
+                >
+                  <option value="">
+                    {uygunAraclar.length ? "Araç seçin" : "Bu şubede araç yok"}
+                  </option>
                   {uygunAraclar.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.plaka} ({a.tur}, boş: {a.kalanKapasite} kg)
@@ -96,8 +107,16 @@ export default function DurumPenceresi({ kargo, araclar, cagir, kapat, degisti }
           ))}
 
         <form onSubmit={durumuKaydet} className="space-y-2">
-          <select value={secilen} onChange={(e) => setSecilen(e.target.value)} required aria-label="Yeni durum" className={ALAN}>
-            <option value="" disabled>Yeni durum seçin</option>
+          <select
+            value={secilen}
+            onChange={(e) => setSecilen(e.target.value)}
+            required
+            aria-label="Yeni durum"
+            className={ALAN}
+          >
+            <option value="" disabled>
+              Yeni durum seçin
+            </option>
             {(secenekler ?? []).map((s) => (
               <option key={s.durum} value={s.durum}>
                 {s.etiket}
@@ -112,10 +131,16 @@ export default function DurumPenceresi({ kargo, araclar, cagir, kapat, degisti }
             placeholder={aciklamaZorunlu ? "Açıklama (zorunlu)" : "Açıklama (isteğe bağlı)"}
             className={ALAN}
           />
-          <p className="text-slate-500">Açıklama takip sayfasında herkese görünür, kişisel bilgi yazmayın.</p>
+          <p className="text-slate-500">
+            Açıklama takip sayfasında herkese görünür, kişisel bilgi yazmayın.
+          </p>
           {hata && <p className="text-rose-600 font-medium">{hata}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={kapat} className="px-3 py-2 rounded-lg border border-slate-300 cursor-pointer">
+            <button
+              type="button"
+              onClick={kapat}
+              className="px-3 py-2 rounded-lg border border-slate-300 cursor-pointer"
+            >
               Kapat
             </button>
             <button

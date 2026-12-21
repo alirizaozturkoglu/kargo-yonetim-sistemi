@@ -9,7 +9,10 @@ function MusteriAlani({ baslik, onek, tur, cagir, kayitli, setKayitli }) {
     const telefon = e.target.value.trim();
     if (!telefon || kayitli) return;
     try {
-      const sonuc = await cagir("GET", `/musteriler?tur=${tur}&telefon=${encodeURIComponent(telefon)}`);
+      const sonuc = await cagir(
+        "GET",
+        `/musteriler?tur=${tur}&telefon=${encodeURIComponent(telefon)}`,
+      );
       setKayitli(sonuc.icerik[0] ?? null);
     } catch (err) {
       setHata(err.message);
@@ -43,10 +46,38 @@ function MusteriAlani({ baslik, onek, tur, cagir, kayitli, setKayitli }) {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <input name={`${onek}Ad`} placeholder="Ad" required minLength={2} maxLength={50} className={ALAN} />
-            <input name={`${onek}Soyad`} placeholder="Soyad" required minLength={2} maxLength={50} className={ALAN} />
-            <input name={`${onek}Il`} placeholder="İl" required minLength={2} maxLength={50} className={ALAN} />
-            <input name={`${onek}Ilce`} placeholder="İlçe" required minLength={2} maxLength={50} className={ALAN} />
+            <input
+              name={`${onek}Ad`}
+              placeholder="Ad"
+              required
+              minLength={2}
+              maxLength={50}
+              className={ALAN}
+            />
+            <input
+              name={`${onek}Soyad`}
+              placeholder="Soyad"
+              required
+              minLength={2}
+              maxLength={50}
+              className={ALAN}
+            />
+            <input
+              name={`${onek}Il`}
+              placeholder="İl"
+              required
+              minLength={2}
+              maxLength={50}
+              className={ALAN}
+            />
+            <input
+              name={`${onek}Ilce`}
+              placeholder="İlçe"
+              required
+              minLength={2}
+              maxLength={50}
+              className={ALAN}
+            />
           </div>
           <input
             name={`${onek}Adres`}
@@ -97,7 +128,9 @@ export default function KargoFormu({ subeler, cikisSubesiSecilir, cagir, olustur
       },
       ...(cikisSubesiSecilir && { cikisSubeId: Number(form.get("cikisSubeId")) }),
       ...(tur === "KIRILABILIR" && { beyanDegeri: Number(form.get("beyanDegeri")) }),
-      ...(gonderici ? { gondericiId: gonderici.id } : { yeniGonderici: yeniMusteri(form, "gonderici") }),
+      ...(gonderici
+        ? { gondericiId: gonderici.id }
+        : { yeniGonderici: yeniMusteri(form, "gonderici") }),
       ...(alici ? { aliciId: alici.id } : { yeniAlici: yeniMusteri(form, "alici") }),
     };
     setHata("");
@@ -124,35 +157,114 @@ export default function KargoFormu({ subeler, cikisSubesiSecilir, cagir, olustur
 
   return (
     <form onSubmit={gonder} className="space-y-2 text-xs">
-      <MusteriAlani baslik="Gönderici" onek="gonderici" tur="GONDERICI" cagir={cagir} kayitli={gonderici} setKayitli={setGonderici} />
-      <MusteriAlani baslik="Alıcı" onek="alici" tur="ALICI" cagir={cagir} kayitli={alici} setKayitli={setAlici} />
+      <MusteriAlani
+        baslik="Gönderici"
+        onek="gonderici"
+        tur="GONDERICI"
+        cagir={cagir}
+        kayitli={gonderici}
+        setKayitli={setGonderici}
+      />
+      <MusteriAlani
+        baslik="Alıcı"
+        onek="alici"
+        tur="ALICI"
+        cagir={cagir}
+        kayitli={alici}
+        setKayitli={setAlici}
+      />
       <div className="grid grid-cols-2 gap-2">
         {cikisSubesiSecilir && (
-          <select name="cikisSubeId" required defaultValue="" aria-label="Çıkış şubesi" className={`${ALAN} bg-white`}>
-            <option value="" disabled>Çıkış şubesi</option>
+          <select
+            name="cikisSubeId"
+            required
+            defaultValue=""
+            aria-label="Çıkış şubesi"
+            className={`${ALAN} bg-white`}
+          >
+            <option value="" disabled>
+              Çıkış şubesi
+            </option>
             {subeSecenekleri}
           </select>
         )}
-        <select name="varisSubeId" required defaultValue="" aria-label="Varış şubesi" className={`${ALAN} bg-white`}>
-          <option value="" disabled>Varış şubesi</option>
+        <select
+          name="varisSubeId"
+          required
+          defaultValue=""
+          aria-label="Varış şubesi"
+          className={`${ALAN} bg-white`}
+        >
+          <option value="" disabled>
+            Varış şubesi
+          </option>
           {subeSecenekleri}
         </select>
-        <select value={tur} onChange={(e) => setTur(e.target.value)} aria-label="Kargo türü" className={`${ALAN} bg-white`}>
+        <select
+          value={tur}
+          onChange={(e) => setTur(e.target.value)}
+          aria-label="Kargo türü"
+          className={`${ALAN} bg-white`}
+        >
           <option value="STANDART">Standart Kargo</option>
           <option value="HIZLI">Hızlı Kargo (en fazla 30 kg)</option>
           <option value="KIRILABILIR">Kırılabilir Kargo</option>
         </select>
-        <input name="agirlikKg" type="number" min="0.01" max="1000" step="0.01" placeholder="Ağırlık (kg)" required className={ALAN} />
+        <input
+          name="agirlikKg"
+          type="number"
+          min="0.01"
+          max="1000"
+          step="0.01"
+          placeholder="Ağırlık (kg)"
+          required
+          className={ALAN}
+        />
         {tur === "KIRILABILIR" && (
-          <input name="beyanDegeri" type="number" min="0.01" max="1000000" step="0.01" placeholder="Beyan değeri (TL)" required className={ALAN} />
+          <input
+            name="beyanDegeri"
+            type="number"
+            min="0.01"
+            max="1000000"
+            step="0.01"
+            placeholder="Beyan değeri (TL)"
+            required
+            className={ALAN}
+          />
         )}
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <input name="enCm" type="number" min="1" max="300" placeholder="En (cm)" required className={ALAN} />
-        <input name="boyCm" type="number" min="1" max="300" placeholder="Boy (cm)" required className={ALAN} />
-        <input name="yukseklikCm" type="number" min="1" max="300" placeholder="Yükseklik (cm)" required className={ALAN} />
+        <input
+          name="enCm"
+          type="number"
+          min="1"
+          max="300"
+          placeholder="En (cm)"
+          required
+          className={ALAN}
+        />
+        <input
+          name="boyCm"
+          type="number"
+          min="1"
+          max="300"
+          placeholder="Boy (cm)"
+          required
+          className={ALAN}
+        />
+        <input
+          name="yukseklikCm"
+          type="number"
+          min="1"
+          max="300"
+          placeholder="Yükseklik (cm)"
+          required
+          className={ALAN}
+        />
       </div>
-      {aktifSubeler.length === 0 && <p className="text-amber-700">Önce "Şube &amp; Araç Yönetimi" sekmesinden şube ekleyin.</p>}
+      {aktifSubeler.length === 0 && (
+        <p className="text-amber-700">Önce "Şube &amp; Araç Yönetimi" sekmesinden şube ekleyin.</p>
+      )}
       {hata && <p className="text-rose-600 font-medium">{hata}</p>}
       <button
         type="submit"
