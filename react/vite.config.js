@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    allowedHosts: ['.app.github.dev'],
+    allowedHosts: ['.app.github.dev', 'xn--inkargo-o2a.local', 'inukargo.local'],
     proxy: {
       '/api': {
         target: process.env.KARGO_BACKEND_ADRESI || 'http://localhost:8080',
